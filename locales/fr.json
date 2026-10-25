@@ -1,0 +1,5 @@
+{
+  "CFBundleDisplayName": "AeroFolder",
+  "NSCameraUsageDescription": "AeroFolder utilise l'appareil photo pour photographier un justificatif (licence, certificat).",
+  "NSPhotoLibraryUsageDescription": "AeroFolder accède à vos photos pour joindre un justificatif à votre dossier."
+}

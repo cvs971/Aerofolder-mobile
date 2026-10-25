@@ -1,0 +1,57 @@
+# Compile une version iPhone NON signée (fichier .ipa), sans compte Apple Developer.
+# Le fichier est ensuite signé et installé depuis Windows avec Sideloadly et un identifiant Apple gratuit
+# (voir docs/installation-iphone.md). Lancement manuel : onglet Actions › « iOS (IPA non signée) » › Run workflow.
+name: iOS (IPA non signée)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    # SDK 58 demande Xcode 26.4 ou plus récent.
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Génère le dossier ios/ (non versionné) à partir de app.json, puis installe les pods.
+      - run: npx expo prebuild --platform ios --clean
+
+      - name: Compiler sans signature
+        run: |
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Empaqueter en .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry AeroFolder.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroFolder-ipa
+          path: AeroFolder.ipa
+          retention-days: 14

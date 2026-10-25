@@ -1,0 +1,5 @@
+{
+  "CFBundleDisplayName": "AeroFolder",
+  "NSCameraUsageDescription": "AeroFolder uses the camera to photograph a supporting document (licence, certificate).",
+  "NSPhotoLibraryUsageDescription": "AeroFolder accesses your photos to attach a supporting document to your file."
+}

@@ -109,7 +109,7 @@ export default function FamilyScreen() {
         <TimelineItem marker="past" last>
           <Collapsible title={t("Archives")} count={archive.length}>
             {archive.length === 0 ? (
-              <AppText variant="small">{t("Aucun certificat archivé. Les recyclages expirés, remplacés ou archivés sont conservés ici.")}</AppText>
+              <AppText variant="small">{t("Aucun certificat archivé. Les recyclages remplacés ou archivés sont conservés ici.")}</AppText>
             ) : (
               archive.map((c) => <View key={c.id}>{card(c)}</View>)
             )}

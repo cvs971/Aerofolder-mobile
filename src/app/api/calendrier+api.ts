@@ -17,7 +17,8 @@ export async function POST(request: Request): Promise<Response> {
   return new Response(ics, {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": `inline; filename="${encodeURIComponent(name)}.ics"; filename*=UTF-8''${encodeURIComponent(name)}.ics`,
+      // « fichier » : demandé par l'app de l'écran d'accueil, qui ne sait pas afficher le calendrier en ligne.
+      "Content-Disposition": `${form.get("fichier") === "1" ? "attachment" : "inline"}; filename="${encodeURIComponent(name)}.ics"; filename*=UTF-8''${encodeURIComponent(name)}.ics`,
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     },

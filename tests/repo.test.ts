@@ -99,6 +99,19 @@ describe("base locale", () => {
     expect(repo.get("other_documents", doc.id)).toBeNull();
   });
 
+  it("une famille masquée redevient visible quand on y enregistre un certificat", () => {
+    const { repo } = testRepo();
+    repo.setFamilyPref("ref:ewis", { visible: false });
+    expect(repo.families().find((f) => f.id === "ref:ewis")?.visible).toBe(false);
+    repo.saveCertificate(null, cert(), false);
+    expect(repo.families().find((f) => f.id === "ref:ewis")?.visible).toBe(true);
+    // Masquée de nouveau à la main : modifier le certificat ne la réaffiche pas.
+    repo.setFamilyPref("ref:ewis", { visible: false });
+    const c = repo.trainingCertificates()[0]!;
+    repo.saveCertificate(c.id, { ...cert(), notes: "modifié" }, false);
+    expect(repo.families().find((f) => f.id === "ref:ewis")?.visible).toBe(false);
+  });
+
   it("liste les échéances actives, de la plus proche à la plus lointaine", () => {
     const { repo } = testRepo();
     const today = new Date(2026, 9, 22);
@@ -107,7 +120,8 @@ describe("base locale", () => {
     repo.saveCertificate(null, cert({ title: "Expiré", trained_on: "2020-01-01", expires_on: "2022-01-01" }), false);
     const q = repo.insert("qualifications", { kind: "aircraft", designation: "A320", manufacturer: null, categories: [], obtained_on: null, expires_on: "2027-01-01", recurrence_months: null, notes: null });
     repo.setArchived("qualifications", q.id, true);
-    expect(repo.deadlines(today).map((d) => d.title)).toEqual(["EWIS - recyclage", "Passeport"]);
+    // Le recyclage expiré n'a pas été remplacé : il reste en cours, donc dans les échéances.
+    expect(repo.deadlines(today).map((d) => d.title)).toEqual(["Expiré", "EWIS - recyclage", "Passeport"]);
   });
 
   it("archive une licence : elle quitte les échéances et « À traiter », puis se restaure", () => {

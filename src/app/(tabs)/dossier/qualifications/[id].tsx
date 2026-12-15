@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { Archive, ArchiveRestore } from "lucide-react-native";
+import { Archive, ArchiveRestore, Pencil } from "lucide-react-native";
 import { StyleSheet, View } from "react-native";
 
 import { CertificateCard } from "@/components/certificate-card";
@@ -11,7 +11,7 @@ import { AppText, Screen } from "@/components/ui";
 import { useData, write } from "@/lib/db";
 import { simplifyLicenceCategories } from "@/lib/dossier/categories";
 import { QUALIFICATION_KINDS } from "@/lib/dossier/constants";
-import { describeMonths } from "@/lib/dossier/families";
+import { describeMonths, qualificationExpiryOf } from "@/lib/dossier/families";
 import { certificateGroup, expiryStatus, STATUS_DISCLAIMER } from "@/lib/dossier/status";
 import { removeRecord } from "@/lib/files/store";
 import { useFormat, useT } from "@/lib/i18n/locale";
@@ -32,7 +32,8 @@ export default function QualificationScreen() {
   if (!q) return <NotFound />;
 
   const latest = trainings.find((c) => !c.archived_at);
-  const expiresOn = latest ? latest.expires_on : q.expires_on;
+  const expiresOn = qualificationExpiryOf(q, latest);
+  const initialExpiresOn = qualificationExpiryOf(q, null);
   const status = expiryStatus(expiresOn);
   const current = trainings.filter((c) => certificateGroup(c) === "current");
   const archived = trainings.filter((c) => certificateGroup(c) !== "current");
@@ -76,7 +77,7 @@ export default function QualificationScreen() {
       <View>
         <TimelineItem marker="initial">
           <ExpandableCard
-            label={t("Fichiers de la qualification initiale")}
+            label={t("Détails et fichiers")}
             summary={
               <>
                 <View style={styles.row}>
@@ -85,11 +86,17 @@ export default function QualificationScreen() {
                 </View>
                 <AppText variant="small">
                   {q.obtained_on ? t("Obtenue le {date}", { date: fmt.date(q.obtained_on) ?? "" }) : t("Date d'obtention non renseignée")}
-                  {q.expires_on ? ` · ${t("échéance {date}", { date: fmt.date(q.expires_on) ?? "" })}` : ""}
+                  {initialExpiresOn ? ` · ${t("échéance {date}", { date: fmt.date(initialExpiresOn) ?? "" })}` : ""}
                 </AppText>
               </>
             }>
             <FilesSection parentType="qualification" parentId={q.id} />
+            <Button
+              label={t("Modifier la qualification initiale")}
+              variant="secondary"
+              icon={Pencil}
+              href={{ pathname: "/dossier/qualifications/form", params: { id } }}
+            />
           </ExpandableCard>
         </TimelineItem>
 
@@ -108,7 +115,7 @@ export default function QualificationScreen() {
         <TimelineItem marker="past" last>
           <Collapsible title={t("Archives")} count={archived.length}>
             {archived.length === 0 ? (
-              <AppText variant="small">{t("Aucun recyclage archivé. Les recyclages expirés, remplacés ou archivés sont conservés ici.")}</AppText>
+              <AppText variant="small">{t("Aucun recyclage archivé. Les recyclages remplacés ou archivés sont conservés ici.")}</AppText>
             ) : (
               archived.map((c) => <View key={c.id}>{card(c)}</View>)
             )}

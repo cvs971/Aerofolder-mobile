@@ -1,3 +1,4 @@
+import { expiryStatus } from "@/lib/dossier/status";
 import { describe, expect, it } from "vitest";
 
 import { buildBackup, parseBackup, type BackupLabels } from "@/lib/backup/archive";
@@ -125,8 +126,12 @@ describe("à traiter, comme la version web", () => {
     const { repo } = testRepo();
     repo.saveCertificate(null, cert({ kind: "initial", trained_on: "2018-01-01", expires_on: null }), false);
     repo.saveCertificate(null, cert({ trained_on: "2022-01-01", expires_on: "2024-01-01" }), false);
-    repo.saveCertificate(null, cert({ trained_on: "2024-06-01", expires_on: "2026-06-01" }), false);
-    expect(repo.familyStats(today).get("ref:ewis")).toEqual({ initial: 1, current: 0, archive: 2, total: 3, expired: true });
+    // Nouveau recyclage : le précédent (expiré) passe aux archives ; l'initiale et le dernier restent affichés.
+    repo.saveCertificate(null, cert({ trained_on: "2024-06-01", expires_on: "2026-06-01" }), true);
+    expect(repo.familyStats(today).get("ref:ewis")).toEqual({
+      initial: 1, current: 1, archive: 1, total: 3, expired: expiryStatus("2026-06-01", today).key === "expired",
+      initialOn: "2018-01-01", latest: { trained_on: "2024-06-01", expires_on: "2026-06-01" },
+    });
   });
 });
 

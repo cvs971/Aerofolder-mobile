@@ -26,9 +26,10 @@ describe("dates et statuts", () => {
     expect(expiryStatus("2028-01-01", today).key).toBe("valid");
   });
 
-  it("classe une formation initiale à part, même expirée", () => {
-    expect(certificateGroup({ kind: "initial", archived_at: null, expires_on: "2020-01-01" }, today)).toBe("initial");
-    expect(certificateGroup({ kind: "recurrent", archived_at: null, expires_on: "2020-01-01" }, today)).toBe("archive");
+  it("classe une formation initiale à part ; un recyclage expiré reste actuel tant qu'il n'est pas remplacé", () => {
+    expect(certificateGroup({ kind: "initial", archived_at: null })).toBe("initial");
+    expect(certificateGroup({ kind: "recurrent", archived_at: null })).toBe("current");
+    expect(certificateGroup({ kind: "recurrent", archived_at: "2026-01-01T00:00:00Z" })).toBe("archive");
   });
 });
 

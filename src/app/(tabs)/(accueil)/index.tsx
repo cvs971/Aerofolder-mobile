@@ -70,7 +70,17 @@ export default function HomeScreen() {
     <Screen>
       <LinearGradient colors={sky.colors} start={sky.start} end={sky.end} style={styles.hero}>
         <LinearGradient colors={["rgba(255,122,18,0.18)", "rgba(255,122,18,0)"]} start={{ x: 1, y: 0 }} end={{ x: 0.3, y: 0.8 }} style={StyleSheet.absoluteFill} />
-        <AppText style={styles.hello}>{profile.first_name ? t("Bonjour {name}", { name: profile.first_name }) : t("Bonjour")}</AppText>
+        {profile.first_name ? (
+          <AppText style={styles.hello}>{t("Bonjour {name}", { name: profile.first_name })}</AppText>
+        ) : (
+          // Prénom pas encore saisi sur ce téléphone (il n'est pas synchronisé) : lien direct vers le profil.
+          <Link href="/compte/profil" asChild>
+            <Pressable accessibilityRole="link" style={styles.helloRow}>
+              <AppText style={styles.hello}>{t("Bonjour")}</AppText>
+              <AppText style={styles.helloLink}>{t("Ajouter mon prénom")}</AppText>
+            </Pressable>
+          </Link>
+        )}
         <View style={styles.chips}>
           {licence ? (
             <Link href={{ pathname: "/dossier/licences/[id]", params: { id: licence.id } }} asChild>
@@ -186,6 +196,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { borderRadius: 24, borderCurve: "continuous", overflow: "hidden", padding: spacing.lg, gap: spacing.md, boxShadow: "0 20px 40px -24px rgba(1, 28, 67, 0.8)" },
   hello: { fontFamily: fonts.medium, fontSize: 18, color: colors.mist200 },
+  helloRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: spacing.sm },
+  helloLink: { fontFamily: fonts.semibold, fontSize: 14, color: "#fdba74", textDecorationLine: "underline" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, maxWidth: "100%" },
   chipText: { color: colors.white, fontFamily: fonts.semibold, fontSize: 12 },

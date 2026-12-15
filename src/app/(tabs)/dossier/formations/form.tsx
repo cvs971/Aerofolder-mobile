@@ -70,7 +70,7 @@ export default function CertificateForm() {
     [certificates, existing?.id, v.kind, v.family_ids, v.trained_on],
   );
   // « Archiver le précédent » est proposé par défaut pour un nouveau certificat seulement.
-  const [archivePrevious, setArchivePrevious] = useState(!existing);
+  const [archivePrevious, setArchivePrevious] = useState(false);
 
   /**
    * Après un changement de familles, de type ou de date : met à jour l'intitulé et l'échéance proposés,
@@ -95,7 +95,7 @@ export default function CertificateForm() {
 
   function save() {
     f.submit((data) => {
-      const { certificate } = write((r) => r.saveCertificate(existing?.id ?? null, data, archivePrevious && toArchive.length > 0));
+      const { certificate } = write((r) => r.saveCertificate(existing?.id ?? null, data, (!existing || archivePrevious) && toArchive.length > 0));
       const failures = existing ? [] : pending.commit("certificate", certificate.id, t);
       // Retour à la fiche d'où l'on vient ; sinon, ouverture de la famille du certificat.
       if (existing || family) router.back();
@@ -164,12 +164,19 @@ export default function CertificateForm() {
 
       {toArchive.length > 0 ? (
         <FormSection title={t("Recyclage précédent")}>
-          <SwitchField
-            label={t("Archiver le recyclage précédent")}
-            hint={toArchive.map((c) => `${c.title} (${fmt.dateShort(c.trained_on)})`).join("\n")}
-            value={archivePrevious}
-            onChange={setArchivePrevious}
-          />
+          {existing ? (
+            <SwitchField
+              label={t("Archiver le recyclage précédent")}
+              hint={toArchive.map((c) => `${c.title} (${fmt.dateShort(c.trained_on)})`).join("\n")}
+              value={archivePrevious}
+              onChange={setArchivePrevious}
+            />
+          ) : (
+            // Nouveau recyclage : le précédent passe aux archives d'office.
+            <Notice>
+              {`${t("Le recyclage précédent passera dans les archives")} :\n${toArchive.map((c) => `${c.title} (${fmt.dateShort(c.trained_on)})`).join("\n")}`}
+            </Notice>
+          )}
         </FormSection>
       ) : null}
 

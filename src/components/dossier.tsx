@@ -49,6 +49,22 @@ export function useExpiryText() {
 }
 
 /** Ligne de liste qui ouvre une fiche. */
+/**
+ * État de couleur d'une cellule (même règle que la version PC) : verte si valide (y compris « À surveiller »),
+ * rouge dès qu'il faut renouveler (« À renouveler », « Urgent », « Expiré »), neutre sans échéance.
+ */
+export type CellState = "ok" | "expired" | null;
+const CELL_OK = new Set(["valid", "watch"]);
+const CELL_RED = new Set(["renew", "urgent", "expired"]);
+export function cellState(status: { key: string } | null | undefined): CellState {
+  return status && CELL_OK.has(status.key) ? "ok" : status && CELL_RED.has(status.key) ? "expired" : null;
+}
+
+export const CELL_STYLE = {
+  ok: { backgroundColor: "#e6f6ec", borderColor: "rgba(15, 109, 56, 0.35)", stripe: "#16a34a" },
+  expired: { backgroundColor: "#fde8e5", borderColor: "rgba(220, 38, 38, 0.45)", stripe: "#dc2626" },
+} as const;
+
 export function ListItem({
   href,
   title,
@@ -57,6 +73,7 @@ export function ListItem({
   files,
   footer,
   last,
+  state = null,
 }: {
   href: Href;
   title: string;
@@ -66,15 +83,18 @@ export function ListItem({
   /** Contenu sous la ligne, hors du lien (ex. les fichiers de la fiche, chacun ouvrable). */
   footer?: ReactNode;
   last?: boolean;
+  /** Couleur de la ligne : verte si valide, rouge si expirée. */
+  state?: CellState;
 }) {
+  const cell = state ? [styles.cell, { backgroundColor: CELL_STYLE[state].backgroundColor, borderLeftColor: CELL_STYLE[state].stripe }] : null;
   const link = (
-    <PressableLink href={href} style={({ pressed }) => [styles.item, !last && !footer && styles.divider, pressed && styles.pressed]}>
+    <PressableLink href={href} style={({ pressed }) => [styles.item, !last && !footer && styles.divider, !footer && cell, pressed && styles.pressed]}>
         <View style={styles.itemText}>
           <AppText variant="label" numberOfLines={2}>
             {title}
           </AppText>
           {subtitle ? (
-            <AppText variant="small" numberOfLines={2}>
+            <AppText variant="small" numberOfLines={3}>
               {subtitle}
             </AppText>
           ) : null}
@@ -95,7 +115,7 @@ export function ListItem({
   );
   if (!footer) return link;
   return (
-    <View style={[styles.withFooter, !last && styles.divider]}>
+    <View style={[styles.withFooter, !last && styles.divider, cell]}>
       {link}
       {footer}
     </View>
@@ -182,6 +202,8 @@ const styles = StyleSheet.create({
   meta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: 2 },
   files: { flexDirection: "row", alignItems: "center", gap: 3 },
   pressed: { opacity: 0.6 },
+  // Ligne colorée : elle s'étend jusqu'aux bords de la carte, filet de couleur à gauche.
+  cell: { marginHorizontal: -spacing.lg, paddingHorizontal: spacing.lg - 4, borderLeftWidth: 4 },
   withFooter: { paddingBottom: spacing.sm },
   empty: { alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xl },
   center: { textAlign: "center" },

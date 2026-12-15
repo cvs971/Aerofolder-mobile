@@ -10,7 +10,7 @@ import { useFormat, useT } from "@/lib/i18n/locale";
 import { mark } from "@/lib/i18n/translate";
 import { colors, spacing } from "@/theme";
 
-import { Badge, Button, confirmDestructive, Details } from "./dossier";
+import { Badge, Button, cellState, confirmDestructive, Details } from "./dossier";
 import { FilesSection } from "./files-section";
 import { CurrentPill, ExpandableCard, ExpiryRow, MetaLine } from "./suivi";
 import { AppText } from "./ui";
@@ -49,6 +49,7 @@ export function CertificateCard({ c, editHref, linkedNames, hasFile }: { c: Cert
   return (
     <ExpandableCard
       highlight={isCurrent}
+      state={isCurrent || (group === "initial" && c.expires_on) ? cellState(status) : null}
       label={t("Détails et fichiers")}
       summary={
         <>

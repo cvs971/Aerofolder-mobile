@@ -7,7 +7,7 @@ import type { ExpiryStatus, StatusTone } from "@/lib/dossier/status";
 import { useFormat, useT } from "@/lib/i18n/locale";
 import { colors, fonts, radius, spacing } from "@/theme";
 
-import { Badge, Button } from "./dossier";
+import { Badge, Button, CELL_STYLE, type CellState } from "./dossier";
 import { AppText, TitleActions, type TitleRemove } from "./ui";
 
 /**
@@ -20,19 +20,25 @@ const DOT: Record<StatusTone, string> = {
   watch: colors.watch700,
   warn: colors.orange500,
   danger: colors.danger700,
-  expired: "#7f1d1d",
+  expired: "#dc2626",
   idle: colors.mist300,
 };
 
-/** Ligne d'état : pastille, statut, délai. Expiré : en rouge vif pour être vu immédiatement. */
+/** Ligne d'état : pastille, statut, délai. Expiré : badge rouge vif et délai en rouge, pour être vus immédiatement. */
 export function StatusLine({ status }: { status: ExpiryStatus }) {
   const t = useT();
   const fmt = useFormat();
   const expired = status.key === "expired";
   return (
     <View style={styles.statusLine}>
-      <View style={[styles.dot, { backgroundColor: DOT[status.tone] }]} />
-      <AppText style={[styles.statusLabel, expired && styles.red]}>{t(status.label)}</AppText>
+      {expired ? (
+        <Badge label={t(status.label)} tone="expired" />
+      ) : (
+        <>
+          <View style={[styles.dot, { backgroundColor: DOT[status.tone] }]} />
+          <AppText style={styles.statusLabel}>{t(status.label)}</AppText>
+        </>
+      )}
       {status.days !== null ? <AppText style={expired ? styles.redSmall : styles.muted}>· {fmt.days(status.days)}</AppText> : null}
     </View>
   );
@@ -131,10 +137,24 @@ export function EmptyStep({ title, text, action }: { title: string; text: string
 }
 
 /** Carte qui se déplie sur place (« Détails et fichiers »). */
-export function ExpandableCard({ summary, label, highlight, children }: { summary: ReactNode; label: string; highlight?: boolean; children: ReactNode }) {
+export function ExpandableCard({
+  summary,
+  label,
+  highlight,
+  state = null,
+  children,
+}: {
+  summary: ReactNode;
+  label: string;
+  highlight?: boolean;
+  /** Couleur de la carte : verte si valide, rouge si expirée (remplace la mise en avant orange). */
+  state?: CellState;
+  children: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
+  const cell = state ? { backgroundColor: CELL_STYLE[state].backgroundColor, borderColor: CELL_STYLE[state].borderColor, borderWidth: 1 } : null;
   return (
-    <View style={[styles.card, highlight && styles.highlight]}>
+    <View style={[styles.card, highlight && !state && styles.highlight, cell]}>
       <View style={styles.cardSummary}>{summary}</View>
       <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.toggle}>
         <AppText variant="label" style={styles.toggleText}>
@@ -218,7 +238,6 @@ const styles = StyleSheet.create({
   statusLine: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   statusLabel: { fontFamily: fonts.semibold, fontSize: 18, color: colors.ink },
-  red: { color: "#dc2626" },
   redSmall: { color: "#dc2626", fontFamily: fonts.medium },
   muted: { color: colors.inkMuted },
   header: {

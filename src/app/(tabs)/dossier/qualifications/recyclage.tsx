@@ -20,7 +20,7 @@ export default function QualificationTrainingForm() {
   const q = read((r) => r.get("qualifications", qualification));
   const existing = id ? read((r) => r.get("certificates", id)) : null;
   const trainings = useData((r) => r.qualificationTrainings(qualification));
-  const [archivePrevious, setArchivePrevious] = useState(!existing);
+  const [archivePrevious, setArchivePrevious] = useState(false);
 
   const f = useRecordForm(
     {
@@ -57,7 +57,7 @@ export default function QualificationTrainingForm() {
 
   function save() {
     f.submit((data) => {
-      write((r) => r.saveCertificate(existing?.id ?? null, data, archivePrevious && toArchive.length > 0));
+      write((r) => r.saveCertificate(existing?.id ?? null, data, (!existing || archivePrevious) && toArchive.length > 0));
       router.back();
     });
   }
@@ -79,12 +79,19 @@ export default function QualificationTrainingForm() {
       </FormSection>
       {toArchive.length > 0 ? (
         <FormSection title={t("Recyclage précédent")}>
-          <SwitchField
-            label={t("Archiver le recyclage précédent")}
-            hint={toArchive.map((c) => `${c.title} (${fmt.dateShort(c.trained_on)})`).join("\n")}
-            value={archivePrevious}
-            onChange={setArchivePrevious}
-          />
+          {existing ? (
+            <SwitchField
+              label={t("Archiver le recyclage précédent")}
+              hint={toArchive.map((c) => `${c.title} (${fmt.dateShort(c.trained_on)})`).join("\n")}
+              value={archivePrevious}
+              onChange={setArchivePrevious}
+            />
+          ) : (
+            // Nouveau recyclage : le précédent passe aux archives d'office.
+            <Notice>
+              {`${t("Le recyclage précédent passera dans les archives")} :\n${toArchive.map((c) => `${c.title} (${fmt.dateShort(c.trained_on)})`).join("\n")}`}
+            </Notice>
+          )}
         </FormSection>
       ) : null}
       <FormSection title={t("Compléments")}>

@@ -3,12 +3,12 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { archiveLabel } from "@/components/certificate-card";
-import { Badge, Button, EmptyState, ListItem } from "@/components/dossier";
+import { Badge, Button, cellState, EmptyState, ListItem } from "@/components/dossier";
 import { ItemFiles } from "@/components/files-section";
 import { Collapsible } from "@/components/suivi";
 import { AppText, Card, Screen, SectionTitle } from "@/components/ui";
 import { useData } from "@/lib/db";
-import { certificateGroup, STATUS_DISCLAIMER } from "@/lib/dossier/status";
+import { certificateGroup, expiryStatus, STATUS_DISCLAIMER } from "@/lib/dossier/status";
 import { useFormat, useT } from "@/lib/i18n/locale";
 import { spacing } from "@/theme";
 
@@ -28,9 +28,9 @@ export default function FormationsScreen() {
 
   if (showArchived) {
     return (
-      <Screen title={t("Formations archivées")} subtitle={t("Recyclages archivés, remplacés ou expirés : conservés et consultables.")} back={t("Mon dossier")}>
+      <Screen title={t("Formations archivées")} subtitle={t("Recyclages archivés ou remplacés : conservés et consultables.")} back={t("Mon dossier")}>
         {archived.length === 0 ? (
-          <EmptyState icon={Archive} title={t("Aucune archive")} text={t("Un recyclage remplacé par un plus récent, archivé ou expiré apparaîtra ici.")} />
+          <EmptyState icon={Archive} title={t("Aucune archive")} text={t("Un recyclage remplacé par un plus récent ou archivé apparaîtra ici.")} />
         ) : (
           <Card>
             {archived.map((c, i) => (
@@ -73,22 +73,34 @@ export default function FormationsScreen() {
         <Card>
           {visible.map((f, i) => {
             const s = stats.get(f.id);
+            const st = s?.latest ? expiryStatus(s.latest.expires_on) : null;
+            const alert = st && (st.key === "expired" || st.key === "urgent" || st.key === "renew") ? st : null;
             return (
               <ListItem
                 key={f.id}
                 href={{ pathname: "/dossier/formations/famille/[id]", params: { id: f.id } }}
                 title={t(f.name)}
+                state={cellState(st)}
                 subtitle={
+                  // Toujours visibles : la formation initiale et le recyclage en cours (même expiré).
                   !s
                     ? t("Aucun certificat")
-                    : [fmt.plural(s.initial, "initiale", "initiales"), fmt.plural(s.current, "recyclage actuel", "recyclages actuels"), fmt.plural(s.archive, "archive", "archives")].join(" · ")
+                    : [
+                        `${t("Initiale")} · ${s.initialOn ? fmt.date(s.initialOn) : t("non renseignée")}`,
+                        [
+                          `${t("Recyclage en cours")} · ${s.latest ? fmt.date(s.latest.trained_on) : t("aucun")}`,
+                          s.latest?.expires_on ? t("échéance {date}", { date: fmt.date(s.latest.expires_on) ?? "" }) : null,
+                          s.archive > 0 ? fmt.plural(s.archive, "archive", "archives") : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · "),
+                      ].join("\n")
                 }
                 badge={
-                  s?.expired || f.source !== "reference" ? (
+                  alert ? (
                     <View style={styles.badges}>
-                      {f.source === "custom" ? <Badge label={t("Personnalisée")} tone="idle" /> : null}
-                      {f.source === "personal" ? <Badge label={t("Modifiée")} tone="watch" /> : null}
-                      {s?.expired ? <Badge label={t("Expiré")} tone="expired" /> : null}
+                      {/* Ligne rouge : le badge dit pourquoi (Expiré, Urgent, À renouveler). */}
+                      {alert ? <Badge label={t(alert.label)} tone={alert.tone} /> : null}
                     </View>
                   ) : undefined
                 }

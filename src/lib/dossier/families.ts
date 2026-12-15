@@ -214,20 +214,35 @@ export type RecurrenceCandidate = {
 
 /**
  * Recyclages en cours que « Archiver le recyclage précédent » archiverait :
- * jamais une formation initiale ni un certificat déjà archivé ou expiré ; seulement un recyclage
+ * jamais une formation initiale ni un certificat déjà archivé (un recyclage expiré, lui, est remplacé) ; seulement un recyclage
  * plus ancien (ou de même date) que le nouveau, qui partage au moins une des familles choisies.
  */
 export function previousRecurrences(
   candidates: RecurrenceCandidate[],
-  o: { excludeId?: string | null; familyIds: string[]; trainedOn: string; today?: Date },
+  o: { excludeId?: string | null; familyIds: string[]; trainedOn: string },
 ): RecurrenceCandidate[] {
   if (!o.trainedOn) return [];
   return candidates.filter(
     (c) =>
       c.id !== o.excludeId &&
       c.kind === "recurrent" &&
-      certificateGroup(c, o.today) === "current" &&
+      certificateGroup(c) === "current" &&
       c.trained_on <= o.trainedOn &&
       c.family_ids.some((f) => o.familyIds.includes(f)),
   );
+}
+
+/**
+ * Échéance en vigueur d'une qualification (même règle que la version web) : celle de son recyclage
+ * actuel s'il en existe un, sinon celle de la qualification initiale. À défaut d'échéance saisie,
+ * elle est calculée à partir de la date (du recyclage, sinon d'obtention) + la périodicité.
+ */
+export function qualificationExpiryOf(
+  q: { expires_on: string | null; obtained_on: string | null; recurrence_months: number | null },
+  current: { expires_on: string | null; trained_on: string } | null | undefined,
+): string | null {
+  const saisie = current ? current.expires_on : q.expires_on;
+  if (saisie) return saisie;
+  const depuis = current ? current.trained_on : q.obtained_on;
+  return q.recurrence_months && depuis ? computeExpiry(depuis, q.recurrence_months) : null;
 }

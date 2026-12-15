@@ -16,6 +16,16 @@ import { spacing } from "@/theme";
 
 const HOURS = [7, 8, 9, 12, 18, 20];
 
+/** Ouverte depuis l'icône de l'écran d'accueil (plein écran, sans Safari autour). */
+function isStandalone(): boolean {
+  return (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.("(display-mode: standalone)").matches === true;
+}
+
+/** Nom de fichier sans caractères gênants. */
+function fileName(name: string): string {
+  return name.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "AeroFolder";
+}
+
 /**
  * Version web : les rappels passent par le Calendrier de l'iPhone. Chaque échéance devient un événement
  * avec ses alarmes ; c'est le téléphone qui prévient, même si AeroFolder n'est jamais ouvert.
@@ -57,7 +67,26 @@ export default function RemindersScreen() {
       if (!settings.enabled) saveAlertSettings({ ...settings, offsets, enabled: true });
       return;
     }
-    // Envoi dans un nouvel onglet : Safari reçoit le fichier calendrier et propose de l'ajouter.
+    if (!settings.enabled) saveAlertSettings({ ...settings, offsets, enabled: true });
+    // App ajoutée à l'écran d'accueil : sa vue ne sait pas afficher un fichier calendrier (page blanche).
+    // On passe par le menu de partage d'iOS, qui propose le Calendrier, sans quitter l'app.
+    if (isStandalone()) {
+      const file = new File([ics], `${fileName(calendarName)}.ics`, { type: "text/calendar" });
+      if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).catch((e: unknown) => {
+          // Annulé par l'utilisateur : rien à faire ; autre échec : envoi du fichier en pièce jointe.
+          if (!(e instanceof DOMException && e.name === "AbortError")) postIcs(ics, calendarName, true);
+        });
+        return;
+      }
+      postIcs(ics, calendarName, true);
+      return;
+    }
+    // Safari : nouvel onglet, qui reçoit le fichier calendrier et propose de l'ajouter.
+    postIcs(ics, calendarName, false);
+  }
+
+  function postIcs(ics: string, calendarName: string, attachment: boolean) {
     const form = document.createElement("form");
     form.method = "POST";
     form.action = "/api/calendrier";
@@ -65,6 +94,7 @@ export default function RemindersScreen() {
     for (const [name, value] of [
       ["ics", ics],
       ["nom", calendarName],
+      ...(attachment ? ([["fichier", "1"]] as const) : []),
     ] as const) {
       const input = document.createElement("input");
       input.type = "hidden";
@@ -75,7 +105,6 @@ export default function RemindersScreen() {
     document.body.appendChild(form);
     form.submit();
     form.remove();
-    if (!settings.enabled) saveAlertSettings({ ...settings, offsets, enabled: true });
   }
 
   return (
@@ -117,7 +146,9 @@ export default function RemindersScreen() {
             variant={offsets.length > 0 ? "primary" : "secondary"}
           />
           <AppText variant="small">
-            {t("Safari ouvre le fichier calendrier : touchez « Tout ajouter ». Après le renouvellement d'un document, ajoutez sa nouvelle date et supprimez l'ancien événement du Calendrier.")}
+            {isStandalone()
+              ? t("Le menu de partage s'ouvre : choisissez « Calendrier », puis touchez « Tout ajouter ». Après le renouvellement d'un document, ajoutez sa nouvelle date et supprimez l'ancien événement du Calendrier.")
+              : t("Safari ouvre le fichier calendrier : touchez « Tout ajouter ». Après le renouvellement d'un document, ajoutez sa nouvelle date et supprimez l'ancien événement du Calendrier.")}
           </AppText>
 
           <SectionTitle>{t("Échéances à venir")}</SectionTitle>

@@ -52,15 +52,11 @@ export type CertificateGroup = "initial" | "current" | "archive";
 /**
  * Classement d'un certificat dans sa famille.
  * - « initial » : toujours affiché à part, même ancien ou expiré ;
- * - « archive » : recyclage archivé, remplacé ou dont l'échéance est dépassée (conservé, consultable) ;
- * - « current » : recyclage non archivé, sans échéance ou à échéance non dépassée.
+ * - « archive » : recyclage archivé ou remplacé par un plus récent (conservé, consultable) ;
+ * - « current » : recyclage non archivé. Il reste affiché même expiré (badge « Expiré ») : seul un nouveau
+ *   recyclage le fait passer aux archives (même règle que la version PC).
  */
-export function certificateGroup(
-  c: { kind: "initial" | "recurrent"; archived_at: string | null; expires_on: string | null },
-  today: Date = new Date(),
-): CertificateGroup {
+export function certificateGroup(c: { kind: "initial" | "recurrent"; archived_at: string | null }): CertificateGroup {
   if (c.kind === "initial") return "initial";
-  if (c.archived_at) return "archive";
-  if (c.expires_on && daysUntil(c.expires_on, today) < 0) return "archive";
-  return "current";
+  return c.archived_at ? "archive" : "current";
 }

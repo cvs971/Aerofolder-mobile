@@ -1,6 +1,7 @@
 import { Image } from "expo-image";
 import { ScanFace } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { useT } from "@/lib/i18n/locale";
@@ -19,6 +20,18 @@ export function AppLock() {
   const [checking, setChecking] = useState(false);
   const [forgot, setForgot] = useState(false);
 
+  // Tant que c'est verrouillé, le reste de l'app est inerte : ni clic, ni clavier, ni lecteur d'écran.
+  useEffect(() => {
+    const root = document.getElementById("root");
+    if (!root || !locked) return;
+    root.inert = true;
+    root.setAttribute("aria-hidden", "true");
+    return () => {
+      root.inert = false;
+      root.removeAttribute("aria-hidden");
+    };
+  }, [locked]);
+
   if (!locked) return null;
 
   async function tryPin(value: string) {
@@ -33,8 +46,8 @@ export function AppLock() {
     }
   }
 
-  return (
-    <View style={styles.screen}>
+  return createPortal(
+    <View style={styles.screen} accessibilityViewIsModal>
       <Image source={require("@/assets/images/logo-blanc.png")} style={styles.logo} contentFit="contain" accessibilityLabel="AeroFolder" />
       <AppText variant="label" style={styles.title}>
         {t("AeroFolder est verrouillé")}
@@ -90,7 +103,8 @@ export function AppLock() {
           <AppText style={styles.link}>{t("Code oublié ?")}</AppText>
         </Pressable>
       )}
-    </View>
+    </View>,
+    document.body,
   );
 }
 

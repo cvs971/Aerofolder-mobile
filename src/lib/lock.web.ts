@@ -14,8 +14,11 @@ import Storage from "@/lib/kv";
 const KEY = "verrou";
 /** Durée hors de l'app après laquelle elle se verrouille de nouveau. */
 const RELOCK_AFTER = 60 * 1000;
-const MAX_TRIES = 5;
-const PAUSE_AFTER_TRIES = 30 * 1000;
+/** Codes faux tolérés avant une attente, puis attente doublée à chaque nouvel échec (au plus 1 heure). */
+const FREE_TRIES = 5;
+const FIRST_PAUSE = 30 * 1000;
+const MAX_PAUSE = 60 * 60 * 1000;
+const TRIES_KEY = "verrou-essais";
 
 type LockSettings = { salt: string; pinHash: string; credentialId?: string | null };
 
@@ -48,8 +51,19 @@ async function hashPin(pin: string, salt: string): Promise<string> {
 
 let locked = readSettings() !== null;
 let hiddenAt: number | null = null;
-let failures = 0;
-let pausedUntil = 0;
+// Essais enregistrés : recharger la page ne remet pas le compteur à zéro.
+function readTries(): { failures: number; pausedUntil: number } {
+  try {
+    const v = JSON.parse(Storage.getItemSync(TRIES_KEY) ?? "null") as { failures?: number; pausedUntil?: number } | null;
+    return { failures: Number(v?.failures) || 0, pausedUntil: Number(v?.pausedUntil) || 0 };
+  } catch {
+    return { failures: 0, pausedUntil: 0 };
+  }
+}
+function saveTries(failures: number, pausedUntil: number) {
+  if (failures === 0) Storage.removeItemSync(TRIES_KEY);
+  else Storage.setItemSync(TRIES_KEY, JSON.stringify({ failures, pausedUntil }));
+}
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -91,7 +105,7 @@ export function useLockInfo(): LockInfo {
 
 function unlock() {
   locked = false;
-  failures = 0;
+  saveTries(0, 0);
   emit();
 }
 
@@ -118,7 +132,7 @@ export async function checkPin(pin: string): Promise<boolean> {
 
 /** Secondes d'attente avant un nouvel essai (après trop de codes faux), 0 sinon. */
 export function waitSeconds(): number {
-  return Math.max(0, Math.ceil((pausedUntil - Date.now()) / 1000));
+  return Math.max(0, Math.ceil((readTries().pausedUntil - Date.now()) / 1000));
 }
 
 /** Essai de déverrouillage par code. */
@@ -128,11 +142,9 @@ export async function unlockWithPin(pin: string): Promise<boolean> {
     unlock();
     return true;
   }
-  failures++;
-  if (failures >= MAX_TRIES) {
-    failures = 0;
-    pausedUntil = Date.now() + PAUSE_AFTER_TRIES;
-  }
+  const failures = readTries().failures + 1;
+  const over = failures - FREE_TRIES;
+  saveTries(failures, over >= 0 ? Date.now() + Math.min(MAX_PAUSE, FIRST_PAUSE * 2 ** over) : 0);
   return false;
 }
 

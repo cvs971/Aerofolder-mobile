@@ -8,18 +8,30 @@ import {
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Text, View } from "react-native";
 
+import { AppLock } from "@/components/app-lock";
+import { WebDialogs } from "@/components/web-dialogs";
 import { AlertsSync } from "@/lib/alerts";
 import { CloudSync, purgeTemporaryFiles } from "@/lib/cloud";
+import { prepareDb } from "@/lib/db";
 import { LocaleProvider } from "@/lib/i18n/locale";
-import { colors } from "@/theme";
+import { colors, fonts } from "@/theme";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold });
-  const ready = loaded || error !== null;
+  // Base du dossier : immédiate sur le téléphone ; dans le navigateur, chargée depuis le stockage de la page.
+  const [db, setDb] = useState<"loading" | "ready" | "failed">("loading");
+  useEffect(() => {
+    prepareDb().then(
+      () => setDb("ready"),
+      () => setDb("failed"),
+    );
+  }, []);
+  const ready = (loaded || error !== null) && db !== "loading";
 
   useEffect(() => purgeTemporaryFiles(), []);
 
@@ -29,9 +41,21 @@ export default function RootLayout() {
 
   if (!ready) return null;
 
+  if (db === "failed") {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: colors.mist100 }}>
+        <Text style={{ fontFamily: fonts.medium, fontSize: 16, textAlign: "center", color: colors.ink }}>
+          AeroFolder ne peut pas enregistrer de données dans ce navigateur. Quittez la navigation privée, puis rouvrez la page.
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <LocaleProvider>
       <StatusBar style="light" />
+      <WebDialogs />
+      <AppLock />
       <AlertsSync />
       <CloudSync />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.mist100 } }}>

@@ -3,7 +3,7 @@ import Constants from "expo-constants";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import Storage from "expo-sqlite/kv-store";
+import Storage from "@/lib/kv";
 
 import { read, write } from "@/lib/db";
 import type { Snapshot } from "@/lib/db/repo";

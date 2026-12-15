@@ -1,6 +1,6 @@
 import { Archive, CheckSquare, Mail, Paperclip, Square } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { Badge, Button, EmptyState } from "@/components/dossier";
 import { Notice } from "@/components/form";
@@ -11,6 +11,9 @@ import { composeMail, mailAvailable, SendError, shareAsZip, shareSingle } from "
 import { attachmentsFor, MAIL_WARN_BYTES, mailBody, sendableRecords, totalBytes } from "@/lib/send/plan";
 import { backupLabels } from "@/lib/backup";
 import { colors, fonts, radius, spacing } from "@/theme";
+
+/** Dans le navigateur, pas d'e-mail avec pièces jointes : l'envoi passe par le menu de partage. */
+const WEB = Platform.OS === "web";
 
 export default function SendScreen() {
   const t = useT();
@@ -87,7 +90,11 @@ export default function SendScreen() {
   return (
     <Screen
       title={t("Envoyer des documents")}
-      subtitle={t("Cochez les documents à envoyer. Ils sont joints à un e-mail écrit depuis votre propre messagerie.")}
+      subtitle={
+        WEB
+          ? t("Cochez les documents à envoyer, puis choisissez Mail, Gmail, WhatsApp ou une autre app dans le menu de partage.")
+          : t("Cochez les documents à envoyer. Ils sont joints à un e-mail écrit depuis votre propre messagerie.")
+      }
       back={t("Retour")}>
 
       {shown.map((r) => {
@@ -140,33 +147,39 @@ export default function SendScreen() {
         {size > MAIL_WARN_BYTES ? (
           <Notice tone="warn">{t("Plus de 18 Mo : beaucoup de messageries refusent un e-mail aussi lourd. Envoyez en plusieurs fois ou utilisez « Partager ».")}</Notice>
         ) : null}
-        <TextInput
-          value={recipient}
-          onChangeText={setRecipient}
-          placeholder={t("Destinataire (facultatif)")}
-          placeholderTextColor={colors.inkMuted}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          accessibilityLabel={t("Destinataire (facultatif)")}
-          style={styles.input}
-        />
-        <TextInput
-          value={subject}
-          onChangeText={setSubject}
-          placeholder={t("Documents de mon dossier")}
-          placeholderTextColor={colors.inkMuted}
-          accessibilityLabel={t("Objet")}
-          style={styles.input}
-        />
+        {WEB ? null : (
+          <>
+            <TextInput
+              value={recipient}
+              onChangeText={setRecipient}
+              placeholder={t("Destinataire (facultatif)")}
+              placeholderTextColor={colors.inkMuted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              accessibilityLabel={t("Destinataire (facultatif)")}
+              style={styles.input}
+            />
+            <TextInput
+              value={subject}
+              onChangeText={setSubject}
+              placeholder={t("Documents de mon dossier")}
+              placeholderTextColor={colors.inkMuted}
+              accessibilityLabel={t("Objet")}
+              style={styles.input}
+            />
+          </>
+        )}
         {busy ? (
           <ActivityIndicator color={colors.action} />
         ) : (
           <View style={styles.actions}>
-            <Button label={t("Écrire l'e-mail")} icon={Mail} onPress={attachments.length > 0 ? mail : undefined} variant={attachments.length > 0 ? "primary" : "secondary"} />
+            {WEB ? null : (
+              <Button label={t("Écrire l'e-mail")} icon={Mail} onPress={attachments.length > 0 ? mail : undefined} variant={attachments.length > 0 ? "primary" : "secondary"} />
+            )}
             <Button
               label={attachments.length > 1 ? t("Partager en ZIP") : t("Partager")}
-              variant="secondary"
+              variant={WEB && attachments.length > 0 ? "primary" : "secondary"}
               icon={Paperclip}
               onPress={attachments.length > 0 ? share : undefined}
             />

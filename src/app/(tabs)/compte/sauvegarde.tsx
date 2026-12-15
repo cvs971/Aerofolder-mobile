@@ -2,6 +2,7 @@ import { CloudDownload, CloudUpload, FolderSync, RefreshCw, Unlink } from "lucid
 import { useState } from "react";
 import { ActivityIndicator, Alert, Platform, StyleSheet, View } from "react-native";
 
+import { CloudWebSection } from "@/components/cloud-web-section";
 import { Button, confirmDestructive } from "@/components/dossier";
 import { Notice } from "@/components/form";
 import { AppText, Card, Screen, SectionTitle } from "@/components/ui";
@@ -56,9 +57,9 @@ export default function BackupScreen() {
       if (!backup) return;
       const records = TABLES.reduce((n, table) => n + backup.snapshot[table].length, 0);
       const current = read((r) => r.isEmpty());
-      const apply = () => {
+      const apply = async () => {
         try {
-          restoreBackup(backup);
+          await restoreBackup(backup);
           Alert.alert(t("Dossier restauré"), t("{n} fiche(s) et {f} fichier(s) restaurés.", { n: records, f: backup.files.size }));
         } catch (e) {
           Alert.alert(t("La restauration a échoué. Votre dossier actuel n'a pas été modifié."), e instanceof Error ? t(e.message) : undefined);
@@ -69,14 +70,14 @@ export default function BackupScreen() {
         n: records,
         f: backup.files.size,
       });
-      if (current) apply();
+      if (current) await apply();
       else
         confirmDestructive({
           title: t("Remplacer le dossier actuel ?"),
           message: `${summary}\n\n${t("Tout le contenu actuel de l'app sera remplacé par cette sauvegarde.")}`,
           confirm: t("Remplacer"),
           cancel: t("Annuler"),
-          onConfirm: apply,
+          onConfirm: () => void apply(),
         });
     } catch (e) {
       Alert.alert(t("Cette sauvegarde ne peut pas être restaurée."), e instanceof BackupError ? t(e.message) : undefined);
@@ -91,7 +92,7 @@ export default function BackupScreen() {
         {t("Votre dossier n'existe que sur ce téléphone. Une sauvegarde régulière dans votre cloud vous protège en cas de perte, de casse ou de changement de téléphone.")}
       </AppText>
 
-      <CloudFolderSection />
+      {Platform.OS === "web" ? <CloudWebSection /> : <CloudFolderSection />}
 
       <SectionTitle>{t("Sauvegarder")}</SectionTitle>
       <Card style={styles.card}>

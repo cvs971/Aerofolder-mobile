@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { router } from "expo-router";
-import Storage from "expo-sqlite/kv-store";
+import Storage from "@/lib/kv";
 import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 

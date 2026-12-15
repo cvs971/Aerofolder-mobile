@@ -1,4 +1,4 @@
-import Storage from "expo-sqlite/kv-store";
+import Storage from "@/lib/kv";
 import { useEffect, useState } from "react";
 
 /** Profil local (prénom, nom) : sert à l'accueil et au récapitulatif PDF. Reste sur le téléphone. */

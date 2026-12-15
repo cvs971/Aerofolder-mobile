@@ -1,5 +1,5 @@
 import { useLocales } from "expo-localization";
-import Storage from "expo-sqlite/kv-store";
+import Storage from "@/lib/kv";
 import { createContext, use, useState, type ReactNode } from "react";
 
 import { isLocalePreference, resolveLocale, type Locale, type LocalePreference } from "./config";

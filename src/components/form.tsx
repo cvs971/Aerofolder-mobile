@@ -9,6 +9,7 @@ import { fromIso, toIso } from "@/lib/dossier/dates";
 import { useFormat, useLocale, useT } from "@/lib/i18n/locale";
 import { colors, fonts, radius, spacing } from "@/theme";
 
+import { WebDateInput } from "./date-input";
 import { Button } from "./dossier";
 import { AppText, Card } from "./ui";
 
@@ -159,6 +160,7 @@ export function DateField({
   const current = value ? fromIso(value) : new Date();
 
   function show() {
+    if (Platform.OS === "web") return; // le champ date du navigateur s'en charge
     if (Platform.OS === "android") {
       DateTimePickerAndroid.open({ value: current, mode: "date", onValueChange: (_, date) => onChange(toIso(date)) });
     } else {
@@ -172,6 +174,7 @@ export function DateField({
       <View style={styles.dateRow}>
         <Pressable onPress={show} accessibilityRole="button" accessibilityLabel={label} style={[styles.input, styles.dateButton, error ? styles.inputError : null]}>
           <AppText style={value ? undefined : styles.placeholder}>{value ? fmt.date(value) : t("Choisir une date")}</AppText>
+          {Platform.OS === "web" ? <WebDateInput value={value} onChange={onChange} label={label} required={required} /> : null}
         </Pressable>
         {value && !required ? (
           <Pressable

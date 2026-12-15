@@ -3,6 +3,7 @@ import { Link, type Href } from "expo-router";
 import { BadgeCheck, CloudUpload, FileText, GraduationCap, IdCard, ShieldCheck, Wrench, type LucideIcon } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { CloudRestoreCard } from "@/components/cloud-restore-card";
 import { AttentionList } from "@/components/attention";
 import { Button, ListItem } from "@/components/dossier";
 import { Notice } from "@/components/form";
@@ -119,6 +120,8 @@ export default function HomeScreen() {
           <Stat href="/envoyer" label={t("Documents")} value={String(fileTotal)} detail={t("Envoyer par e-mail")} />
         </View>
       </LinearGradient>
+
+      <CloudRestoreCard />
 
       {backupDue ? (
         <Card style={styles.gap}>

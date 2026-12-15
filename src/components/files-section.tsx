@@ -18,7 +18,11 @@ export type Source = "camera" | "photos" | "document";
 
 export async function pick(source: Source): Promise<Picked[] | "denied"> {
   if (source === "document") {
-    const r = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/jpeg", "image/png", "image/heic"], multiple: true, copyToCacheDirectory: true });
+    const r = await DocumentPicker.getDocumentAsync({
+      type: Platform.OS === "web" ? ["application/pdf", "image/*"] : ["application/pdf", "image/jpeg", "image/png", "image/heic"],
+      multiple: true,
+      copyToCacheDirectory: true,
+    });
     if (r.canceled) return [];
     return r.assets.map((a) => ({ uri: a.uri, name: a.name, mime: a.mimeType ?? null, size: a.size ?? null }));
   }
@@ -70,6 +74,8 @@ export function ItemFiles({ parentType, parentIds }: { parentType: ParentType; p
 
 /** Menu « photo, galerie ou PDF » (feuille d'actions sur iPhone, boîte de dialogue sur Android). */
 export function chooseSource(t: (s: string) => string, onChoose: (source: Source) => void) {
+  // Navigateur : le sélecteur de fichiers de Safari propose déjà photo, photothèque et fichiers.
+  if (Platform.OS === "web") return onChoose("document");
   const labels = [t("Prendre une photo"), t("Choisir dans les photos"), t("Choisir un fichier (PDF)"), t("Annuler")];
   const sources: Source[] = ["camera", "photos", "document"];
   if (Platform.OS === "ios") {

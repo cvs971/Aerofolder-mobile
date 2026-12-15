@@ -1,32 +1,9 @@
 import { randomUUID } from "expo-crypto";
-import { openDatabaseSync } from "expo-sqlite";
 import { useMemo, useSyncExternalStore } from "react";
 
+import { openDb } from "./open";
 import { createRepo, type Repo } from "./repo";
 import { migrate } from "./schema";
-import type { Db } from "./types";
-
-/** Base du dossier, dans l'espace privé de l'app (supprimée avec l'app, jamais envoyée ailleurs). */
-function openDb(): Db {
-  const raw = openDatabaseSync("aerofolder.db");
-  let depth = 0;
-  return {
-    exec: (sql) => raw.execSync(sql),
-    run: (sql, params = []) => void raw.runSync(sql, params),
-    all: (sql, params = []) => raw.getAllSync(sql, params),
-    get: (sql, params = []) => raw.getFirstSync(sql, params) ?? null,
-    transaction(task) {
-      // Une seule transaction à la fois : une transaction imbriquée rejoint celle en cours.
-      if (depth > 0) return task();
-      depth++;
-      try {
-        raw.withTransactionSync(task);
-      } finally {
-        depth--;
-      }
-    },
-  };
-}
 
 let instance: Repo | null = null;
 let version = 0;
@@ -78,3 +55,5 @@ export function useData<T>(fn: (r: Repo) => T): T {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => fn(repo()), [v, fn]);
 }
+
+export { prepareDb } from "./open";

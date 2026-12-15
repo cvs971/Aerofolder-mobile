@@ -1,5 +1,5 @@
 import { Directory, File, Paths } from "expo-file-system";
-import Storage from "expo-sqlite/kv-store";
+import Storage from "@/lib/kv";
 import { useEffect, useState } from "react";
 import { Alert } from "react-native";
 

@@ -1,0 +1,4 @@
+# Version web construite pour le programme (npm run web)
+web/
+# Identifiants Google « Application de bureau » : jamais dans Git
+google-desktop.json

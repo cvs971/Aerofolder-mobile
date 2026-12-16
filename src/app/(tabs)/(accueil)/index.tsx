@@ -81,12 +81,13 @@ export default function HomeScreen() {
             </Pressable>
           </Link>
         )}
-        <View style={styles.chips}>
+        {/* Licence sur sa propre ligne, au-dessus des qualifications qu'elle porte. */}
+        <View style={styles.licenceRow}>
           {licence ? (
             <Link href={{ pathname: "/dossier/licences/[id]", params: { id: licence.id } }} asChild>
               <Pressable accessibilityRole="button" style={styles.cta}>
                 <AppText style={styles.ctaText} numberOfLines={1}>
-                  {[licence.licence_number, simplifyLicenceCategories(licence.categories)].filter(Boolean).join(" · ")}
+                  {`${t("Licence")} ${[licence.licence_number, simplifyLicenceCategories(licence.categories)].filter(Boolean).join(" · ")}`}
                 </AppText>
               </Pressable>
             </Link>
@@ -97,6 +98,8 @@ export default function HomeScreen() {
               </Pressable>
             </Link>
           )}
+        </View>
+        <View style={styles.chips}>
           {qualifications.slice(0, 6).map((q) => {
               const cats = simplifyLicenceCategories(q.categories);
               return (
@@ -198,6 +201,7 @@ const styles = StyleSheet.create({
   hello: { fontFamily: fonts.medium, fontSize: 18, color: colors.mist200 },
   helloRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: spacing.sm },
   helloLink: { fontFamily: fonts.semibold, fontSize: 14, color: "#fdba74", textDecorationLine: "underline" },
+  licenceRow: { flexDirection: "row" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { backgroundColor: "rgba(255,255,255,0.1)", borderWidth: 1, borderColor: "rgba(255,255,255,0.2)", borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, maxWidth: "100%" },
   chipText: { color: colors.white, fontFamily: fonts.semibold, fontSize: 12 },

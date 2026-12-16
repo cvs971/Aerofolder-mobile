@@ -128,7 +128,7 @@ describe("à traiter, comme la version web", () => {
     repo.saveCertificate(null, cert({ trained_on: "2022-01-01", expires_on: "2024-01-01" }), false);
     // Nouveau recyclage : le précédent (expiré) passe aux archives ; l'initiale et le dernier restent affichés.
     repo.saveCertificate(null, cert({ trained_on: "2024-06-01", expires_on: "2026-06-01" }), true);
-    expect(repo.familyStats(today).get("ref:ewis")).toEqual({
+    expect(repo.familyStats(today).get("ref:ewis")).toMatchObject({
       initial: 1, current: 1, archive: 1, total: 3, expired: expiryStatus("2026-06-01", today).key === "expired",
       initialOn: "2018-01-01", latest: { trained_on: "2024-06-01", expires_on: "2026-06-01" },
     });

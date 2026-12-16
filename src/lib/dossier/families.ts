@@ -246,3 +246,22 @@ export function qualificationExpiryOf(
   const depuis = current ? current.trained_on : q.obtained_on;
   return q.recurrence_months && depuis ? computeExpiry(depuis, q.recurrence_months) : null;
 }
+
+type DatedCert = { kind: "initial" | "recurrent"; trained_on: string; expires_on: string | null; archived_at: string | null };
+
+/**
+ * Échéance en vigueur d'une famille de formation (même règle que les qualifications et que la version web) :
+ * celle du recyclage en cours le plus récent (non archivé, même expiré) s'il en existe un, sinon celle de la
+ * formation initiale la plus récente. À défaut d'échéance saisie : date de formation + périodicité.
+ */
+export function familyExpiry<C extends DatedCert>(
+  certs: readonly C[],
+  months: number | null,
+): { source: "recurrent" | "initial" | null; cert: C | null; expiresOn: string | null } {
+  const latestOf = (kind: DatedCert["kind"]) =>
+    certs.filter((c) => c.kind === kind && (kind === "initial" || !c.archived_at)).reduce<C | null>((best, c) => (!best || c.trained_on > best.trained_on ? c : best), null);
+  const cert = latestOf("recurrent") ?? latestOf("initial");
+  if (!cert) return { source: null, cert: null, expiresOn: null };
+  const expiresOn = cert.expires_on ?? (months ? computeExpiry(cert.trained_on, months) : null);
+  return { source: cert.kind, cert, expiresOn };
+}

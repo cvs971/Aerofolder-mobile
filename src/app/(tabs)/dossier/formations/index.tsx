@@ -8,6 +8,7 @@ import { ItemFiles } from "@/components/files-section";
 import { Collapsible } from "@/components/suivi";
 import { AppText, Card, Screen, SectionTitle } from "@/components/ui";
 import { useData } from "@/lib/db";
+import { familyExpiry } from "@/lib/dossier/families";
 import { certificateGroup, expiryStatus, STATUS_DISCLAIMER } from "@/lib/dossier/status";
 import { useFormat, useT } from "@/lib/i18n/locale";
 import { spacing } from "@/theme";
@@ -73,7 +74,9 @@ export default function FormationsScreen() {
         <Card>
           {visible.map((f, i) => {
             const s = stats.get(f.id);
-            const st = s?.latest ? expiryStatus(s.latest.expires_on) : null;
+            // Même règle que les qualifications : recyclage en cours, sinon formation initiale.
+            const due = s ? familyExpiry(s.certs, f.recurrenceMonths) : null;
+            const st = due?.source ? expiryStatus(due.expiresOn) : null;
             const alert = st && (st.key === "expired" || st.key === "urgent" || st.key === "renew") ? st : null;
             return (
               <ListItem
@@ -82,19 +85,21 @@ export default function FormationsScreen() {
                 title={t(f.name)}
                 state={cellState(st)}
                 subtitle={
-                  // Toujours visibles : la formation initiale et le recyclage en cours (même expiré).
+                  // Dès qu'il existe, le recyclage en cours fait foi (date et échéance) ; sinon, la formation initiale.
                   !s
                     ? t("Aucun certificat")
                     : [
-                        `${t("Initiale")} · ${s.initialOn ? fmt.date(s.initialOn) : t("non renseignée")}`,
-                        [
-                          `${t("Recyclage en cours")} · ${s.latest ? fmt.date(s.latest.trained_on) : t("aucun")}`,
-                          s.latest?.expires_on ? t("échéance {date}", { date: fmt.date(s.latest.expires_on) ?? "" }) : null,
-                          s.archive > 0 ? fmt.plural(s.archive, "archive", "archives") : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · "),
-                      ].join("\n")
+                        due?.source === "recurrent" && s.latest
+                          ? t("Dernier recyclage le {date}", { date: fmt.date(s.latest.trained_on) ?? "" })
+                          : s.initialOn
+                            ? t("Initiale le {date}", { date: fmt.date(s.initialOn) ?? "" })
+                            : t("Initiale non datée"),
+                        due?.expiresOn ? t("échéance {date}", { date: fmt.date(due.expiresOn) ?? "" }) : null,
+                        due?.source === "recurrent" && s.initialOn ? t("initiale le {date}", { date: fmt.date(s.initialOn) ?? "" }) : null,
+                        s.archive > 0 ? fmt.plural(s.archive, "archive", "archives") : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
                 }
                 badge={
                   alert ? (

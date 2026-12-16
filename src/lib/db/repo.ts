@@ -1,5 +1,5 @@
 import type { ParentType } from "@/lib/dossier/constants";
-import { effectiveFamilies, previousRecurrences, qualificationExpiryOf, type CustomFamily, type FamilyPref } from "@/lib/dossier/families";
+import { effectiveFamilies, familyExpiry, previousRecurrences, qualificationExpiryOf, type CustomFamily, type FamilyPref } from "@/lib/dossier/families";
 import type { AprsCard, Certificate, ExperienceRecord, Input, Licence, Material, OtherDocument, Qualification, StoredFile } from "@/lib/dossier/model";
 import { certificateGroup, expiryStatus, type ExpiryStatus } from "@/lib/dossier/status";
 import { mark } from "@/lib/i18n/translate";
@@ -278,9 +278,10 @@ export function createRepo(db: Db, clock: Clock) {
     const latest = new Map<string, Certificate>();
     for (const c of trainingCertificates()) {
       for (const f of c.family_ids) {
-        const s = stats.get(f) ?? { initial: 0, current: 0, archive: 0, total: 0, expired: false, initialOn: null, latest: null };
+        const s = stats.get(f) ?? { initial: 0, current: 0, archive: 0, total: 0, expired: false, initialOn: null, latest: null, certs: [] };
         s[certificateGroup(c)] += 1;
         s.total += 1;
+        s.certs.push(c);
         if (c.kind === "initial" && (!s.initialOn || c.trained_on < s.initialOn)) s.initialOn = c.trained_on;
         stats.set(f, s);
         if (c.kind === "recurrent" && !c.archived_at) {
@@ -392,8 +393,19 @@ export function createRepo(db: Db, clock: Clock) {
       const expiresOn = qualificationExpiry(q);
       if (expiresOn) items.push({ parentType: "qualification", id: q.id, title: q.designation, expiresOn });
     }
-    for (const c of trainingCertificates())
-      if (c.expires_on && certificateGroup(c) !== "archive") items.push({ parentType: "certificate", id: c.id, title: c.title, expiresOn: c.expires_on });
+    // Formations, même règle que les qualifications : par famille, le recyclage en cours, sinon la formation
+    // initiale (échéance calculée avec la périodicité si elle n'est pas saisie).
+    const certs = trainingCertificates();
+    const seen = new Set<string>();
+    for (const f of families()) {
+      const due = familyExpiry(certs.filter((c) => c.family_ids.includes(f.id)), f.recurrenceMonths);
+      if (!due.cert || !due.expiresOn || seen.has(due.cert.id)) continue;
+      seen.add(due.cert.id);
+      items.push({ parentType: "certificate", id: due.cert.id, title: due.cert.title, expiresOn: due.expiresOn });
+    }
+    // Certificat sans famille : sa propre échéance.
+    for (const c of certs)
+      if (c.family_ids.length === 0 && c.expires_on && certificateGroup(c) !== "archive") items.push({ parentType: "certificate", id: c.id, title: c.title, expiresOn: c.expires_on });
     for (const d of list("other_documents", { archived: false }))
       if (d.expires_on) items.push({ parentType: "other_document", id: d.id, title: d.title, expiresOn: d.expires_on });
     return items.sort((a, b) => a.expiresOn.localeCompare(b.expiresOn));
@@ -429,11 +441,12 @@ export function createRepo(db: Db, clock: Clock) {
     const visible = families().filter((f) => f.visible);
     const seen = new Set<string>();
     for (const f of visible) {
-      const latest = familyCertificates(f.id).find((c) => c.kind === "recurrent" && !c.archived_at);
-      if (!latest || seen.has(latest.id)) continue;
-      seen.add(latest.id);
-      const st = expiryStatus(latest.expires_on, today);
-      if (NEEDS_ATTENTION.has(st.key)) items.push({ key: `cert-${latest.id}`, parentType: "certificate", id: latest.id, title: latest.title, detail: f.name, status: st });
+      // Même règle que les qualifications : recyclage en cours, sinon formation initiale.
+      const due = familyExpiry(familyCertificates(f.id), f.recurrenceMonths);
+      if (!due.cert || seen.has(due.cert.id)) continue;
+      seen.add(due.cert.id);
+      const st = expiryStatus(due.expiresOn, today);
+      if (NEEDS_ATTENTION.has(st.key)) items.push({ key: `cert-${due.cert.id}`, parentType: "certificate", id: due.cert.id, title: due.cert.title, detail: f.name, status: st });
     }
     return items.sort((a, b) => (RANK[a.status?.key ?? ""] ?? 3) - (RANK[b.status?.key ?? ""] ?? 3) || (a.status?.days ?? 0) - (b.status?.days ?? 0));
   }
@@ -576,6 +589,8 @@ export type FamilyStats = {
   initialOn: string | null;
   /** Recyclage en cours le plus récent, même expiré. */
   latest: { trained_on: string; expires_on: string | null } | null;
+  /** Certificats de la famille : pour familyExpiry (recyclage en cours, sinon formation initiale). */
+  certs: Certificate[];
 };
 
 export type AttentionItem = {

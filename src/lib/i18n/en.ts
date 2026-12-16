@@ -790,4 +790,5 @@ export const en: Record<string, string> = {
   "initiale le {date}": "initial on {date}",
   "Modifier la qualification initiale": "Edit the initial type rating",
   "Ajouter mon prénom": "Add my first name",
+  "formation initiale": "initial training",
 };

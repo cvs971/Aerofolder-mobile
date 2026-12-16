@@ -120,8 +120,9 @@ describe("base locale", () => {
     repo.saveCertificate(null, cert({ title: "Expiré", trained_on: "2020-01-01", expires_on: "2022-01-01" }), false);
     const q = repo.insert("qualifications", { kind: "aircraft", designation: "A320", manufacturer: null, categories: [], obtained_on: null, expires_on: "2027-01-01", recurrence_months: null, notes: null });
     repo.setArchived("qualifications", q.id, true);
-    // Le recyclage expiré n'a pas été remplacé : il reste en cours, donc dans les échéances.
-    expect(repo.deadlines(today).map((d) => d.title)).toEqual(["Expiré", "EWIS - recyclage", "Passeport"]);
+    // Même règle que les qualifications : seul le recyclage en cours le plus récent de la famille fait foi
+    // (l'ancien recyclage expiré, plus ancien, n'a plus d'échéance à rappeler).
+    expect(repo.deadlines(today).map((d) => d.title)).toEqual(["EWIS - recyclage", "Passeport"]);
   });
 
   it("archive une licence : elle quitte les échéances et « À traiter », puis se restaure", () => {

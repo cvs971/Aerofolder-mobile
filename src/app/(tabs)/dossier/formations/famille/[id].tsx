@@ -8,7 +8,7 @@ import { NotFound } from "@/components/not-found";
 import { Collapsible, EmptyStep, StatusLine, TimelineItem, TimelineTitle, TrackHeader } from "@/components/suivi";
 import { AppText, Screen } from "@/components/ui";
 import { useData } from "@/lib/db";
-import { describeMonths, REFERENCE_VERIFIED_ON } from "@/lib/dossier/families";
+import { describeMonths, familyExpiry, REFERENCE_VERIFIED_ON } from "@/lib/dossier/families";
 import { certificateGroup, expiryStatus, STATUS_DISCLAIMER } from "@/lib/dossier/status";
 import { useFormat, useT } from "@/lib/i18n/locale";
 import { colors, spacing } from "@/theme";
@@ -31,15 +31,18 @@ export default function FamilyScreen() {
   const current = certs.filter((c) => certificateGroup(c) === "current");
   const archive = certs.filter((c) => certificateGroup(c) === "archive");
   const recurrentCount = certs.filter((c) => c.kind === "recurrent").length;
-  // État de la famille : celui du recyclage le plus récent non archivé, même expiré.
+  // État de la famille, même règle que les qualifications : le recyclage en cours le plus récent (même expiré),
+  // sinon la formation initiale la plus récente ; échéance calculée avec la périodicité si elle n'est pas saisie.
   const latest = certs.find((c) => c.kind === "recurrent" && !c.archived_at);
-  const status = expiryStatus(latest?.expires_on ?? null);
+  const due = familyExpiry(certs, family.recurrenceMonths);
+  const status = expiryStatus(due.expiresOn);
   const firstInitial = initial[initial.length - 1];
   const nameOf = (fid: string) => families.find((f) => f.id === fid)?.name;
   const others = (familyIds: string[]) => familyIds.filter((f) => f !== id).map((f) => nameOf(f)).filter((n): n is string => Boolean(n)).map((n) => t(n));
   const add = (type: "initial" | "recurrent") => ({ pathname: "/dossier/formations/form", params: { family: id, type } }) as const;
+  // Certificat qui fait l'état de la famille : son échéance calculée (périodicité) s'affiche s'il n'en a pas.
   const card = (c: (typeof certs)[number]) => (
-    <CertificateCard c={c} editHref={{ pathname: "/dossier/formations/form", params: { id: c.id } }} linkedNames={others(c.family_ids)} hasFile={files.has(c.id)} />
+    <CertificateCard c={c.id === due.cert?.id && !c.expires_on ? { ...c, expires_on: due.expiresOn } : c} editHref={{ pathname: "/dossier/formations/form", params: { id: c.id } }} linkedNames={others(c.family_ids)} hasFile={files.has(c.id)} />
   );
   const ref = family.reference;
 
@@ -56,10 +59,10 @@ export default function FamilyScreen() {
             {family.source === "personal" ? <Badge label={t("Modifiée par vous")} tone="watch" /> : null}
           </>
         }
-        state={latest ? <StatusLine status={status} /> : <AppText style={styles.state}>{t("Aucun recyclage en cours")}</AppText>}
+        state={due.source ? <StatusLine status={status} /> : <AppText style={styles.state}>{t("Aucun certificat")}</AppText>}
         stateDetail={
-          (latest?.expires_on ? t("Échéance {date}", { date: fmt.date(latest.expires_on) ?? "" }) : t("Aucune échéance renseignée")) +
-          (latest ? ` · ${t("dernier recyclage")}` : "")
+          (due.expiresOn ? t("Échéance {date}", { date: fmt.date(due.expiresOn) ?? "" }) : t("Aucune échéance renseignée")) +
+          (due.source === "recurrent" ? ` · ${t("dernier recyclage")}` : due.source === "initial" ? ` · ${t("formation initiale")}` : "")
         }
         stats={[
           latest ? { label: t("Dernier recyclage"), value: fmt.dateShort(latest.trained_on) ?? "—" } : { label: t("Initiale"), value: fmt.dateShort(firstInitial?.trained_on) ?? "—" },

@@ -1,6 +1,6 @@
 {
   "name": "aerofolder-desktop",
-  "productName": "AeroFolder",
+  "productName": "AeroFolder Solo",
   "version": "1.0.0",
   "description": "AeroFolder pour Windows : le dossier professionnel du technicien aéronautique, synchronisé avec l'iPhone par Google Drive.",
   "author": "AeroFolder",
@@ -13,8 +13,8 @@
   },
   "build": {
     "appId": "fr.aerofolder.desktop",
-    "productName": "AeroFolder",
-    "artifactName": "AeroFolder-Installation-${version}.${ext}",
+    "productName": "AeroFolder Solo",
+    "artifactName": "AeroFolder-Solo-Installation-${version}.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -35,7 +35,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "AeroFolder"
+      "shortcutName": "AeroFolder Solo"
     }
   },
   "devDependencies": {

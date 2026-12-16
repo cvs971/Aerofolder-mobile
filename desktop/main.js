@@ -18,6 +18,10 @@ const path = require("node:path");
 /** Adresse fixe : les données de la fenêtre (le dossier) sont liées à cette adresse. */
 const PORT = 47615;
 const ORIGIN = `http://localhost:${PORT}`;
+// Nom distinct d'« AeroFolder PC » (projet principal) : sinon les deux programmes s'installent dans le
+// même dossier et l'un remplace l'autre. Les données restent dans le dossier d'origine « AeroFolder ».
+app.setName("AeroFolder Solo");
+app.setPath("userData", path.join(app.getPath("appData"), "AeroFolder"));
 const WEB_DIR = path.join(__dirname, "web");
 
 // ——— Serveur local des pages (uniquement sur cet ordinateur) ———
@@ -324,12 +328,12 @@ function applyBackground() {
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: alerts.enabled, args: [HIDDEN_ARG] });
   if (alerts.enabled && !tray) {
     tray = new Tray(path.join(__dirname, "build", "icon.png"));
-    tray.setToolTip("AeroFolder : alertes d'échéance actives");
+    tray.setToolTip("AeroFolder Solo : alertes d'échéance actives");
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "Ouvrir AeroFolder", click: () => (win ? focusWindow() : createWindow()) },
+        { label: "Ouvrir AeroFolder Solo", click: () => (win ? focusWindow() : createWindow()) },
         { type: "separator" },
-        { label: "Quitter AeroFolder", click: () => ((quitting = true), app.quit()) },
+        { label: "Quitter AeroFolder Solo", click: () => ((quitting = true), app.quit()) },
       ]),
     );
     tray.on("click", () => (win ? focusWindow() : createWindow()));
@@ -368,7 +372,7 @@ function createWindow() {
     height: 860,
     minWidth: 380,
     minHeight: 560,
-    title: "AeroFolder",
+    title: "AeroFolder Solo",
     backgroundColor: "#011c43",
     icon: path.join(__dirname, "build", "icon.png"),
     autoHideMenuBar: true,

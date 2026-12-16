@@ -14,6 +14,23 @@ export type DesktopBridge = {
   };
   /** Ouvre un fichier calendrier (.ics) avec l'agenda du PC (Outlook, Calendrier…). */
   openCalendar(ics: string, name: string): Promise<void>;
+  /** Notifications Windows des échéances, montrées même fenêtre fermée (absent des anciennes versions). */
+  alerts?: {
+    set(enabled: boolean, reminders: DesktopReminder[]): Promise<void>;
+    onOpen(callback: (target: { parentType: string; id: string }) => void): () => void;
+  };
+};
+
+export type DesktopReminder = {
+  key: string;
+  /** Moment du rappel (ms). */
+  at: number;
+  /** Fin du jour d'échéance (ms) : un rappel manqué n'est plus montré après. */
+  expiresAt: number;
+  title: string;
+  body: string;
+  parentType: string;
+  id: string;
 };
 
 export function desktop(): DesktopBridge | null {

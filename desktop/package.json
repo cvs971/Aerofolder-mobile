@@ -22,6 +22,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "build/icon.png",
       "web/**/*",
       "google-desktop.json"
     ],

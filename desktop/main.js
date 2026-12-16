@@ -8,7 +8,7 @@
  * - enregistrement des fichiers partagés (fenêtre « Enregistrer sous »).
  * Le dossier lui-même reste dans les données de la fenêtre (IndexedDB), comme sur l'iPhone.
  */
-const { app, BrowserWindow, dialog, ipcMain, Menu, safeStorage, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, powerMonitor, safeStorage, session, shell, Tray } = require("electron");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -234,6 +234,111 @@ async function openCalendar(ics, name) {
   }
 }
 
+// ——— Alertes d'échéance (notifications Windows) ———
+//
+// La page calcule les rappels (mêmes réglages que sur le téléphone) et les confie ici. Ils sont gardés
+// sur le PC, chiffrés par Windows quand c'est possible, pour prévenir même quand la fenêtre est fermée :
+// AeroFolder reste alors dans la zone de notification et se lance avec Windows (sans fenêtre).
+// Un rappel manqué (PC éteint) est montré au démarrage suivant, tant que l'échéance n'est pas passée.
+
+const ALERTS_FILE = () => path.join(app.getPath("userData"), "alertes.bin");
+const HIDDEN_ARG = "--cache";
+
+/** { enabled, reminders: [{ key, at, title, body, expiresAt, parentType, id }], shown: [key] } */
+let alerts = { enabled: false, reminders: [], shown: [] };
+let alertTimer = null;
+let tray = null;
+let quitting = false;
+
+function readAlerts() {
+  try {
+    const raw = fs.readFileSync(ALERTS_FILE());
+    const text = raw.subarray(0, 1).toString() === "{" ? raw.toString("utf8") : safeStorage.decryptString(raw);
+    const v = JSON.parse(text);
+    alerts = {
+      enabled: v.enabled === true,
+      reminders: Array.isArray(v.reminders) ? v.reminders : [],
+      shown: Array.isArray(v.shown) ? v.shown : [],
+      trayNoticeShown: v.trayNoticeShown === true,
+    };
+  } catch {
+    alerts = { enabled: false, reminders: [], shown: [] };
+  }
+}
+
+function writeAlerts() {
+  try {
+    const text = JSON.stringify(alerts);
+    fs.writeFileSync(ALERTS_FILE(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(text) : text);
+  } catch {
+    // gardé en mémoire
+  }
+}
+
+const text = (v, max) => String(v ?? "").slice(0, max);
+
+/** Reçoit les rappels calculés par la page (validés : la page ne peut rien glisser d'autre). */
+function setAlerts(enabled, reminders) {
+  const clean = (Array.isArray(reminders) ? reminders : []).slice(0, 500).flatMap((r) =>
+    r && Number.isFinite(r.at) && Number.isFinite(r.expiresAt)
+      ? [{ key: text(r.key, 200), at: r.at, expiresAt: r.expiresAt, title: text(r.title, 200), body: text(r.body, 500), parentType: text(r.parentType, 40), id: text(r.id, 100) }]
+      : [],
+  );
+  const keys = new Set(clean.map((r) => r.key));
+  alerts = { ...alerts, enabled: enabled === true, reminders: clean, shown: alerts.shown.filter((k) => keys.has(k)) };
+  writeAlerts();
+  applyBackground();
+  checkAlerts();
+}
+
+function showReminder(r) {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: r.title, body: r.body, icon: path.join(__dirname, "build", "icon.png") });
+  n.on("click", () => {
+    if (!win) createWindow();
+    focusWindow();
+    win?.webContents.send("alerts:open", { parentType: r.parentType, id: r.id });
+  });
+  n.show();
+}
+
+function checkAlerts() {
+  if (!alerts.enabled) return;
+  const now = Date.now();
+  const shown = new Set(alerts.shown);
+  const due = alerts.reminders.filter((r) => r.at <= now && !shown.has(r.key));
+  if (due.length === 0) return;
+  // Un seul rappel par échéance (le plus récent) si plusieurs ont été manqués ; rien pour une échéance passée.
+  const latest = new Map();
+  for (const r of due) {
+    const k = `${r.parentType}:${r.id}`;
+    if (!latest.has(k) || latest.get(k).at < r.at) latest.set(k, r);
+  }
+  for (const r of latest.values()) if (r.expiresAt >= now) showReminder(r);
+  alerts.shown = [...shown, ...due.map((r) => r.key)];
+  writeAlerts();
+}
+
+/** Alertes actives : icône dans la zone de notification et lancement avec Windows. */
+function applyBackground() {
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: alerts.enabled, args: [HIDDEN_ARG] });
+  if (alerts.enabled && !tray) {
+    tray = new Tray(path.join(__dirname, "build", "icon.png"));
+    tray.setToolTip("AeroFolder : alertes d'échéance actives");
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: "Ouvrir AeroFolder", click: () => (win ? focusWindow() : createWindow()) },
+        { type: "separator" },
+        { label: "Quitter AeroFolder", click: () => ((quitting = true), app.quit()) },
+      ]),
+    );
+    tray.on("click", () => (win ? focusWindow() : createWindow()));
+  } else if (!alerts.enabled && tray) {
+    tray.destroy();
+    tray = null;
+  }
+}
+
 // ——— Fenêtre ———
 
 let win = null;
@@ -257,6 +362,7 @@ function handle(channel, fn) {
 }
 
 function createWindow() {
+  if (win) return;
   win = new BrowserWindow({
     width: 1200,
     height: 860,
@@ -281,6 +387,15 @@ function createWindow() {
   });
   win.on("closed", () => {
     win = null;
+    // Alertes actives : AeroFolder continue dans la zone de notification (prévenu la première fois).
+    if (alerts.enabled && !quitting && !alerts.trayNoticeShown && Notification.isSupported()) {
+      alerts.trayNoticeShown = true;
+      writeAlerts();
+      new Notification({
+        title: "AeroFolder reste actif",
+        body: "Pour vous prévenir de vos échéances, AeroFolder reste dans la zone de notification, près de l'horloge. Clic droit sur son icône pour le quitter.",
+      }).show();
+    }
   });
   void win.loadURL(`${ORIGIN}/`);
 }
@@ -289,6 +404,8 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", focusWindow);
+  // Nom affiché sur les notifications Windows.
+  app.setAppUserModelId("fr.aerofolder.desktop");
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
     // Aucune autorisation (caméra, micro, position…) n'est accordée à la page.
@@ -308,7 +425,21 @@ if (!app.requestSingleInstanceLock()) {
     handle("google:token", googleToken);
     handle("google:logout", googleLogout);
     handle("calendar:open", openCalendar);
-    createWindow();
+    handle("alerts:set", setAlerts);
+    readAlerts();
+    applyBackground();
+    checkAlerts();
+    alertTimer = setInterval(checkAlerts, 60_000);
+    // Mise en veille du PC : vérification dès le réveil.
+    powerMonitor.on("resume", checkAlerts);
+    // Lancé avec Windows : pas de fenêtre, seulement les alertes.
+    if (!(process.argv.includes(HIDDEN_ARG) && alerts.enabled)) createWindow();
   });
-  app.on("window-all-closed", () => app.quit());
+  app.on("before-quit", () => {
+    quitting = true;
+    clearInterval(alertTimer);
+  });
+  app.on("window-all-closed", () => {
+    if (!alerts.enabled || quitting) app.quit();
+  });
 }

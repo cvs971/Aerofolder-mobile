@@ -1,4 +1,5 @@
 import { CalendarPlus } from "lucide-react-native";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/dossier";
@@ -21,6 +22,11 @@ function isStandalone(): boolean {
   return (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.("(display-mode: standalone)").matches === true;
 }
 
+/** iPhone ou iPad (l'iPad se présente comme un Mac, mais tactile). */
+function isIos(): boolean {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
 /** Nom de fichier sans caractères gênants. */
 function fileName(name: string): string {
   return name.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 60) || "AeroFolder";
@@ -36,6 +42,7 @@ export default function RemindersScreen() {
   const settings = useAlertSettings();
   const deadlines = useData((r) => r.deadlines()).filter((d) => daysUntil(d.expiresOn) >= 0);
   const offsets = settings.offsets.slice(0, MAX_ALARMS);
+  const [safariHint, setSafariHint] = useState(false);
 
   const offsetLabel = (d: number) => (d === 0 ? t("Le jour même") : d === 1 ? t("La veille") : t("{n} jours avant", { n: d }));
 
@@ -68,17 +75,23 @@ export default function RemindersScreen() {
       return;
     }
     if (!settings.enabled) saveAlertSettings({ ...settings, offsets, enabled: true });
-    // App ajoutée à l'écran d'accueil : sa vue ne sait pas afficher un fichier calendrier (page blanche).
-    // On passe par le menu de partage d'iOS, qui propose le Calendrier, sans quitter l'app.
+    // App ajoutée à l'écran d'accueil de l'iPhone : sa vue ne sait pas afficher un fichier calendrier
+    // (page blanche) et le menu de partage d'iOS ne propose pas le Calendrier pour un .ics.
+    // On ouvre donc Safari lui-même (adresse « x-safari-https », iOS 17 et plus) sur une page relais.
+    // Les données sont après le « # » : elles ne sont jamais envoyées au serveur avec cette adresse ;
+    // la page relais les reposte aussitôt, comme le fait Safari dans le cas normal ci-dessous.
     if (isStandalone()) {
-      const file = new File([ics], `${fileName(calendarName)}.ics`, { type: "text/calendar" });
-      if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file] }).catch((e: unknown) => {
-          // Annulé par l'utilisateur : rien à faire ; autre échec : envoi du fichier en pièce jointe.
-          if (!(e instanceof DOMException && e.name === "AbortError")) postIcs(ics, calendarName, true);
-        });
+      if (isIos()) {
+        const hash = new URLSearchParams({ nom: fileName(calendarName), ics }).toString();
+        setSafariHint(false);
+        window.location.assign(`x-safari-https://${window.location.host}/api/calendrier#${hash}`);
+        // Toujours là au bout de deux secondes : Safari ne s'est pas ouvert (iOS trop ancien).
+        window.setTimeout(() => {
+          if (document.visibilityState === "visible") setSafariHint(true);
+        }, 2000);
         return;
       }
+      // Android : le fichier est téléchargé, puis ouvert avec l'agenda.
       postIcs(ics, calendarName, true);
       return;
     }
@@ -146,10 +159,13 @@ export default function RemindersScreen() {
             variant={offsets.length > 0 ? "primary" : "secondary"}
           />
           <AppText variant="small">
-            {isStandalone()
-              ? t("Le menu de partage s'ouvre : choisissez « Calendrier », puis touchez « Tout ajouter ». Après le renouvellement d'un document, ajoutez sa nouvelle date et supprimez l'ancien événement du Calendrier.")
-              : t("Safari ouvre le fichier calendrier : touchez « Tout ajouter ». Après le renouvellement d'un document, ajoutez sa nouvelle date et supprimez l'ancien événement du Calendrier.")}
+            {t("Safari ouvre le fichier calendrier : touchez « Tout ajouter », puis revenez à AeroFolder. Après le renouvellement d'un document, ajoutez sa nouvelle date et supprimez l'ancien événement du Calendrier.")}
           </AppText>
+          {safariHint ? (
+            <Notice tone="warn">
+              {t("Safari ne s'est pas ouvert : l'ajout au calendrier demande iOS 17 ou plus récent. Mettez l'iPhone à jour (Réglages → Général → Mise à jour logicielle), puis réessayez.")}
+            </Notice>
+          ) : null}
 
           <SectionTitle>{t("Échéances à venir")}</SectionTitle>
           <Card style={styles.card}>

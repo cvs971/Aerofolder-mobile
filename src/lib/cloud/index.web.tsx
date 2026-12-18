@@ -76,6 +76,16 @@ function setStatus(patch: Partial<CloudStatus>) {
   for (const l of listeners) l();
 }
 
+/**
+ * À l'ouverture, avant le premier affichage : si le jeton Google a expiré, part le renouveler tout de suite
+ * (aller-retour discret chez Google) et renvoie true. L'app ne s'affiche alors qu'au retour : pas d'accueil
+ * qui apparaît puis disparaît, ni d'écran de verrouillage interrompu.
+ */
+export function renewCloudAtStartup(): boolean {
+  const provider = status.settings?.uri;
+  return provider ? providerAvailable(provider) && renewSilently(provider) : false;
+}
+
 export function useCloudStatus(): CloudStatus {
   const [s, setS] = useState(status);
   useEffect(() => {
@@ -310,8 +320,7 @@ export function CloudSync() {
 
   useEffect(() => {
     if (!provider || !providerAvailable(provider)) return;
-    // Jeton Google expiré à l'ouverture : renouvellement discret (aller-retour éclair chez Google).
-    if (renewSilently(provider)) return;
+    // Le jeton expiré à l'ouverture est renouvelé avant l'affichage (renewCloudAtStartup).
     const timer = setTimeout(() => void syncCloud(t, fmt), 3000);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -320,7 +329,10 @@ export function CloudSync() {
   useEffect(() => {
     if (!provider || !providerAvailable(provider)) return;
     const tick = () => {
-      if (document.visibilityState === "visible") void syncCloud(t, fmt);
+      if (document.visibilityState !== "visible") return;
+      // Retour dans l'app après plus d'une heure : jeton renouvelé tout de suite, avant toute action.
+      if (renewSilently(provider)) return;
+      void syncCloud(t, fmt);
     };
     const timer = setInterval(tick, POLL_INTERVAL);
     document.addEventListener("visibilitychange", tick);

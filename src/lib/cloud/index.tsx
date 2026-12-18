@@ -59,6 +59,11 @@ function setStatus(patch: Partial<CloudStatus>) {
   for (const l of listeners) l();
 }
 
+/** Version web seulement (jeton Google à renouveler avant l'affichage) ; rien à faire sur le téléphone. */
+export function renewCloudAtStartup(): boolean {
+  return false;
+}
+
 export function useCloudStatus(): CloudStatus {
   const [s, setS] = useState(status);
   useEffect(() => {

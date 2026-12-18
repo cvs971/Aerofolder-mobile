@@ -14,7 +14,7 @@ import { Text, View } from "react-native";
 import { AppLock } from "@/components/app-lock";
 import { WebDialogs } from "@/components/web-dialogs";
 import { AlertsSync } from "@/lib/alerts";
-import { CloudSync, purgeTemporaryFiles } from "@/lib/cloud";
+import { CloudSync, purgeTemporaryFiles, renewCloudAtStartup } from "@/lib/cloud";
 import { prepareDb } from "@/lib/db";
 import { LocaleProvider } from "@/lib/i18n/locale";
 import { colors, fonts } from "@/theme";
@@ -26,6 +26,8 @@ export default function RootLayout() {
   // Base du dossier : immédiate sur le téléphone ; dans le navigateur, chargée depuis le stockage de la page.
   const [db, setDb] = useState<"loading" | "ready" | "failed">("loading");
   useEffect(() => {
+    // Web : jeton Google expiré, la page part le renouveler ; rien ne s'affiche avant son retour.
+    if (renewCloudAtStartup()) return;
     prepareDb().then(
       () => setDb("ready"),
       () => setDb("failed"),

@@ -46,6 +46,12 @@ export function AppLock() {
     }
   }
 
+  async function tryFaceId() {
+    setError(null);
+    const result = await unlockWithFaceId();
+    if (result !== true) setError(t("{name} n'a pas fonctionné ({reason}). Tapez votre code.", { name: biometricName(), reason: result }));
+  }
+
   return createPortal(
     <View style={styles.screen} accessibilityViewIsModal>
       <Image source={require("@/assets/images/logo-blanc.png")} style={styles.logo} contentFit="contain" accessibilityLabel="AeroFolder" />
@@ -53,7 +59,7 @@ export function AppLock() {
         {t("AeroFolder est verrouillé")}
       </AppText>
       {faceId ? (
-        <Pressable onPress={() => void unlockWithFaceId()} accessibilityRole="button" style={({ pressed }) => [styles.faceId, pressed && styles.pressed]}>
+        <Pressable onPress={() => void tryFaceId()} accessibilityRole="button" style={({ pressed }) => [styles.faceId, pressed && styles.pressed]}>
           <ScanFace size={26} color={colors.navy950} />
           <AppText variant="label" style={styles.faceIdText}>
             {t("Déverrouiller avec {name}", { name: biometricName() })}

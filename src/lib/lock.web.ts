@@ -201,10 +201,13 @@ export function disableFaceId(): void {
   if (s) saveSettings({ ...s, credentialId: null });
 }
 
-/** Déverrouillage par Face ID ; à appeler depuis un appui de l'utilisateur. */
-export async function unlockWithFaceId(): Promise<boolean> {
+/**
+ * Déverrouillage par Face ID ; à appeler depuis un appui de l'utilisateur.
+ * Renvoie true si déverrouillé, sinon le nom de l'erreur du navigateur (ex. NotAllowedError).
+ */
+export async function unlockWithFaceId(): Promise<true | string> {
   const id = readSettings()?.credentialId;
-  if (!id) return false;
+  if (!id) return "NoCredential";
   try {
     const cred = await navigator.credentials.get({
       publicKey: {
@@ -215,10 +218,11 @@ export async function unlockWithFaceId(): Promise<boolean> {
         timeout: 60_000,
       },
     });
-    if (!cred) return false;
+    if (!cred) return "NoCredential";
     unlock();
     return true;
-  } catch {
-    return false; // annulé ou refusé : le code reste possible
+  } catch (e) {
+    // Annulé, refusé ou clé introuvable : le code reste possible.
+    return e instanceof Error ? `${e.name}${e.message ? ` : ${e.message}` : ""}` : String(e);
   }
 }

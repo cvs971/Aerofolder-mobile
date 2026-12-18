@@ -762,6 +762,7 @@ export const en: Record<string, string> = {
   "Voulez-vous aussi déverrouiller AeroFolder avec {name} ?": "Do you also want to unlock AeroFolder with {name}?",
   "Activer {name}": "Turn on {name}",
   "{name} n'a pas pu être activé.": "{name} could not be turned on.",
+  "{name} n'a pas fonctionné ({reason}). Tapez votre code.": "{name} did not work ({reason}). Enter your code.",
   "AeroFolder s'ouvrira sans code ni {name}.": "AeroFolder will open without a passcode or {name}.",
   "Demandez un code ou {name} à chaque ouverture d'AeroFolder, et après une minute hors de l'app. Personne ne peut alors consulter votre dossier sur cet appareil sans vous.": "Require a passcode or {name} each time AeroFolder opens, and after one minute away from the app. Nobody can then view your file on this device without you.",
   "Déverrouiller avec {name}": "Unlock with {name}",
